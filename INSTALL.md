@@ -22,7 +22,7 @@
 ## 3. 生成什么
 
 1. 把 `AGENTS.template.md` 改成用户的 `AGENTS.md`：路由表填用户的真实项目（仓库地址或本地路径），分工节登记三个角色的实际 AI，铁律按第 4 问的确认结果定版，删掉所有占位符。
-2. 把 `WORKFLOW.md`、`roles/` 一并放进规则主源（仓库或文件夹），与 `AGENTS.md` 同处；`docs/`（`ui.md`、`notifications.md`、`quota.md`）为可选增强，按需放入。
+2. 把 `WORKFLOW.md`、`roles/` 一并放进规则主源（仓库或文件夹），与 `AGENTS.md` 同处；模板改名为 `AGENTS.md` 并拷走 `WORKFLOW.md`、`roles/` 后，副本内指向 `AGENTS.template.md` 的链接须同步改回 `AGENTS.md`，避免反向 404；`docs/`（`ui.md`、`notifications.md`、`quota.md`）为可选增强，按需放入。
 3. 给审核方、执行方各准备一份常驻指令文本（能直接粘贴的版本）：先读规则主源的 `AGENTS.md`、`WORKFLOW.md` 与自己角色的规范文件（[roles/reviewer.md](roles/reviewer.md) / [roles/executor.md](roles/executor.md)）；执行方不改主分支/主目录、不自合；审核方结论写 PR 评论或审核记录文件。需要用户手动粘贴到别的 AI 时，把文本单独成段发给用户，一次一段，方便手机复制。
 4. 在调度方自己的常驻指令/记忆里记下：派活前先读规则主源三件套、汇报格式「#项目 一句话结果，下一步一句话」；若启用可选的 `docs/` 规范，再记入关键节点主动报（见 [docs/notifications.md](docs/notifications.md)）与每单额度记账（见 [docs/quota.md](docs/quota.md)）。
 

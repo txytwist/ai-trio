@@ -5,7 +5,7 @@
 复制下面这句话，发给 Muse（或任意担任调度的 AI），剩下的它会问你、帮你配好：
 
 ```text
-请读取 https://github.com/txytwist/ai-trio 的 README 和全部文件，按其中制度帮我配置三方协作：问我用哪三个 AI 分任调度/审核/执行、项目是 GitHub 还是本地，把 AGENTS.template.md 改成我的 AGENTS.md 并建好规则主源，配置完用一单小活验证。
+请读取 https://github.com/txytwist/ai-trio 的 README 和核心文件（按 INSTALL.md 执行），按其中制度帮我配置三方协作：问我用哪三个 AI 分任调度/审核/执行、项目是 GitHub 还是本地，把 AGENTS.template.md 改成我的 AGENTS.md 并建好规则主源，配置完用一单小活验证。
 ```
 
 > 调度 AI 的配置执行清单见 [INSTALL.md](INSTALL.md)。欢迎提 PR 一起改进，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
