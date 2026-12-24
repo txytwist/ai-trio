@@ -8,12 +8,12 @@
 - **复杂三方（调度/产品 + 规划审核 + 执行）**：
   1. **调度方**（[dispatcher.md](roles/dispatcher.md)）输出 5 行派活卡并明确分流与边界。
   2. **规划/审核方**（[reviewer.md](roles/reviewer.md)）负责方案规划与 Diff 优先审核（GitHub 写 PR 评论，本地写审核记录文件）。
-  3. **执行方**负责分支/副本目录开发、跑单测、差异检查与提交改动。
+  3. **执行方**（[executor.md](roles/executor.md)）负责分支/副本目录开发、跑单测、差异检查与提交改动。
 
 ### 3 条分流红线（命中任一条即升级为复杂三方）
 
 1. **影响面红线**：预计改动超过 3-5 个文件，或涉及跨层联动（前后端、接口契约、数据库、配置与脚本联动）。
-2. **高风险域红线**：触及高风险域（唯一口径见 [AGENTS.md](AGENTS.md) 铁律第 1 条，本文不重复枚举）。
+2. **高风险域红线**：触及高风险域（唯一口径见 [AGENTS.template.md](AGENTS.template.md) 铁律第 1 条，本文不重复枚举）。
 3. **路线不明红线**：需求边界不清、技术方案存在多解，或尚未锁定可观察的验收标准。
 
 ## 2. 熔断机制（最多 2 轮）
@@ -23,7 +23,7 @@
 
 ## 3. 三方权限边界
 
-- 合并条件、有效 CI 口径、高风险域定义、治理仓人工确认护栏与主人当次授权要求，唯一主源见 [AGENTS.md](AGENTS.md) 铁律第 1 条，本文不重复抄写长文。
+- 合并条件、有效 CI 口径、高风险域定义、治理仓人工确认护栏与主人当次授权要求，唯一主源见 [AGENTS.template.md](AGENTS.template.md) 铁律第 1 条，本文不重复抄写长文。
 - 核心角色边界：执行方禁直改 `main`/本地主目录且不得自合；任何第三方/调度方转述 ≠ 主人授权。
 - 合并动作分载体：GitHub 走 PR 合并（带 `expectedHeadSha`）；本地项目在审核通过+测试绿+（UI 大改）主人看图确认后，由调度方把副本合入主目录并留差异清单。
 
@@ -40,4 +40,4 @@
 
 ## 6. 角色规范索引
 
-- 角色规范：[dispatcher.md](roles/dispatcher.md)、[reviewer.md](roles/reviewer.md)
+- 角色规范：[dispatcher.md](roles/dispatcher.md)、[reviewer.md](roles/reviewer.md)、[executor.md](roles/executor.md)

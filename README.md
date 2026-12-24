@@ -9,6 +9,8 @@
 ```
 
 > 调度 AI 的配置执行清单见 [INSTALL.md](INSTALL.md)。欢迎提 PR 一起改进，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+>
+> **一句话安装能力门槛**：担任调度的 AI 需能读取 GitHub/网页并写文件，执行方需能写代码、跑测试；若当前工具达不到上述前置条件，请降级使用下方「手动配置（备选）」。
 
 一个人 + 三个 AI 角色，把个人项目跑成一个小团队。**不管什么 AI 都能接入**——角色不绑定产品，任选你手边的三个 AI 分别担任即可；项目也不必在 GitHub 上，**本地文件夹项目同样适用**。
 
@@ -49,20 +51,21 @@
 
 - **必需**：任选三个 AI 分任调度/审核/执行。调度方要能读规则文件并转派任务；执行方要能写代码跑测试（GitHub 仓库或本地文件夹均可）。
 - **降配**：只有两个 AI 时审核可由调度方代行，但「干活的人不给自己的活打分」会打折——大活建议补齐第三个。
-- **可选**：无头浏览器截图（如 Playwright/Chromium），用于 UI 看图拍板；没有时退化为你真机验收。
+- **可选增强（非必需）**：`docs/`（[ui.md](docs/ui.md) / [notifications.md](docs/notifications.md) / [quota.md](docs/quota.md)）为协作空间界面、通知与额度记账的参考规范，按需采用；无头浏览器截图（如 Playwright/Chromium）用于 UI 看图拍板，没有时退化为你真机验收。
 
 ## 文件说明
 
 | 文件 | 作用 |
 |---|---|
-| `INSTALL.md` | 一句话安装时调度 AI 的配置执行清单 |
-| `AGENTS.template.md` | 规则主源模板：项目路由表 + 分工 + 铁律。复制后改成你的 |
-| `WORKFLOW.md` | 分流红线、熔断、权限边界、执行规范 |
-| `roles/dispatcher.md` | 调度官职责与 5 行派活卡格式 |
-| `roles/reviewer.md` | 规划/审核官职责与审核原则 |
-| `docs/ui.md` | 协作空间 UI 规格：手机优先、状态胶囊、账本形态 |
-| `docs/notifications.md` | 通知制度：关键节点主动报、汇报格式、防骚扰 |
-| `docs/quota.md` | 额度制度：每单记账、各家独立、模型锁定 |
+| [INSTALL.md](INSTALL.md) | 一句话安装时调度 AI 的配置执行清单 |
+| [AGENTS.template.md](AGENTS.template.md) | 规则主源模板：项目路由表 + 分工 + 铁律。复制后改成你的 |
+| [WORKFLOW.md](WORKFLOW.md) | 分流红线、熔断、权限边界、执行规范 |
+| [roles/dispatcher.md](roles/dispatcher.md) | 调度官职责与 5 行派活卡格式 |
+| [roles/reviewer.md](roles/reviewer.md) | 规划/审核官职责与审核原则 |
+| [roles/executor.md](roles/executor.md) | 执行官职责、边界与交付原则 |
+| [docs/ui.md](docs/ui.md) | 可选增强：协作空间 UI 规格（手机优先、状态胶囊、账本形态） |
+| [docs/notifications.md](docs/notifications.md) | 可选增强：通知制度（关键节点主动报、汇报格式、防骚扰） |
+| [docs/quota.md](docs/quota.md) | 可选增强：额度制度（每单记账、各家独立、模型锁定） |
 
 ## 核心原则
 

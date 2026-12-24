@@ -2,9 +2,13 @@
 
 > 本文件写给担任「调度」的 AI。用户把 README 顶部的一句话发给你时，按本清单执行，不要让用户自己读文档、填表格。
 
+## 前置能力门槛
+
+开始一句话安装前先确认能力条件：调度 AI 需能读取 GitHub/网页并写文件；执行方需能写代码、跑测试（GitHub 仓库或本地文件夹）。若任一条件不满足，不要硬跑或假装配好，直接提示用户降级使用 [README.md](README.md) 中的「手动配置（备选）」。
+
 ## 1. 先读什么
 
-按顺序读完本仓库全部文件再动手：`README.md`、`AGENTS.template.md`、`WORKFLOW.md`、`roles/dispatcher.md`、`roles/reviewer.md`、`docs/ui.md`、`docs/notifications.md`、`docs/quota.md`。读不到就如实告诉用户卡在哪，不要凭记忆猜制度。
+按顺序读完核心文件再动手：[README.md](README.md)、[AGENTS.template.md](AGENTS.template.md)、[WORKFLOW.md](WORKFLOW.md)、[roles/dispatcher.md](roles/dispatcher.md)、[roles/reviewer.md](roles/reviewer.md)、[roles/executor.md](roles/executor.md)。`docs/` 目录（[docs/ui.md](docs/ui.md)、[docs/notifications.md](docs/notifications.md)、[docs/quota.md](docs/quota.md)）为**可选增强，非必需**，按用户需要决定是否阅读和启用。读不到核心文件就如实告诉用户卡在哪，不要凭记忆猜制度。
 
 ## 2. 问用户什么（一次问完，给选项）
 
@@ -18,9 +22,9 @@
 ## 3. 生成什么
 
 1. 把 `AGENTS.template.md` 改成用户的 `AGENTS.md`：路由表填用户的真实项目（仓库地址或本地路径），分工节登记三个角色的实际 AI，铁律按第 4 问的确认结果定版，删掉所有占位符。
-2. 把 `WORKFLOW.md`、`roles/`、`docs/` 一并放进规则主源（仓库或文件夹），与 `AGENTS.md` 同处。
-3. 给审核方、执行方各准备一份常驻指令文本（能直接粘贴的版本）：先读规则主源的 `AGENTS.md`、`WORKFLOW.md` 与自己角色的 `roles/` 文件；执行方不改主分支/主目录、不自合；审核方结论写 PR 评论或审核记录文件。需要用户手动粘贴到别的 AI 时，把文本单独成段发给用户，一次一段，方便手机复制。
-4. 在调度方自己的常驻指令/记忆里记下：派活前先读规则主源三件套、汇报格式「#项目 一句话结果，下一步一句话」、关键节点主动报（见 `docs/notifications.md`）、每单额度记账（见 `docs/quota.md`）。
+2. 把 `WORKFLOW.md`、`roles/` 一并放进规则主源（仓库或文件夹），与 `AGENTS.md` 同处；`docs/`（`ui.md`、`notifications.md`、`quota.md`）为可选增强，按需放入。
+3. 给审核方、执行方各准备一份常驻指令文本（能直接粘贴的版本）：先读规则主源的 `AGENTS.md`、`WORKFLOW.md` 与自己角色的规范文件（[roles/reviewer.md](roles/reviewer.md) / [roles/executor.md](roles/executor.md)）；执行方不改主分支/主目录、不自合；审核方结论写 PR 评论或审核记录文件。需要用户手动粘贴到别的 AI 时，把文本单独成段发给用户，一次一段，方便手机复制。
+4. 在调度方自己的常驻指令/记忆里记下：派活前先读规则主源三件套、汇报格式「#项目 一句话结果，下一步一句话」；若启用可选的 `docs/` 规范，再记入关键节点主动报（见 [docs/notifications.md](docs/notifications.md)）与每单额度记账（见 [docs/quota.md](docs/quota.md)）。
 
 ## 4. 怎么验证
 
