@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>三方协作空间 · 模板</title>
+<!--
+  ai-trio 空间模板：同款液态玻璃 UI + 通用数据层，零构建依赖。
+  直接用浏览器打开，或放到任意静态服务器即可运行。
+  数据默认存 localStorage（示例数据，全部虚构）；接自己的后端见 README.md 的适配器说明。
+-->
+<style>
+  :root{
+    --ink:#1c1c1e; --muted:#8a8a8e; --hair:rgba(60,60,67,.12);
+    --user-bubble:#e2eeff; --accent:#0a6cff; --amber:#b25e09;
+    /* 玻璃材质四档 */
+    --glass-regular:rgba(255,255,255,.62);
+    --glass-frosted:rgba(248,248,252,.78);
+    --glass-fill:rgba(255,255,255,.55);
+    --glass-edge:rgba(255,255,255,.75);
+    --spring:cubic-bezier(.34,1.35,.64,1);
+    --spring-soft:cubic-bezier(.32,1.15,.5,1);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;
+    color:var(--ink); overflow:hidden;
+    /* 环境光晕底：让毛玻璃有东西可透 */
+    background:
+      radial-gradient(420px 320px at 12% -6%, rgba(120,170,255,.45), transparent 65%),
+      radial-gradient(460px 360px at 96% 12%, rgba(190,150,255,.38), transparent 65%),
+      radial-gradient(520px 420px at 50% 108%, rgba(120,220,200,.32), transparent 65%),
+      #f2f2f7;
+  }
+  #app{height:100dvh;display:flex;flex-direction:column;max-width:560px;margin:0 auto;position:relative}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+  button:active{transform:scale(.96)}
+  button{transition:transform .45s var(--spring)}
+
+  .glass{
+    background:var(--glass-regular);
+    -webkit-backdrop-filter:blur(18px) saturate(170%);
+    backdrop-filter:blur(18px) saturate(170%);
+    border:1px solid var(--glass-edge);
+    box-shadow:0 6px 24px rgba(30,40,80,.10), inset 0 1px 0 rgba(255,255,255,.8);
+  }
+  .frosted{
+    background:var(--glass-frosted);
+    -webkit-backdrop-filter:blur(28px) saturate(180%);
+    backdrop-filter:blur(28px) saturate(180%);
+    border:1px solid var(--glass-edge);
+    box-shadow:0 18px 50px rgba(30,40,80,.18), inset 0 1px 0 rgba(255,255,255,.85);
+  }
+  .fill{background:var(--glass-fill);border:1px solid rgba(255,255,255,.6);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
+
+  /* ---------- 顶栏：悬浮玻璃岛 ---------- */
+  header{position:relative;z-index:20;display:flex;align-items:center;gap:10px;padding:12px 14px 6px}
+  .icon-btn{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;flex:none}
+  .icon-btn svg{width:20px;height:20px}
+  #statusCapsule{
+    flex:1;min-width:0;height:42px;border-radius:999px;position:relative;
+    display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;
+    font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;
+  }
+  #statusCapsule .avatars{display:flex}
+  #statusCapsule .avatars span{
+    width:22px;height:22px;border-radius:50%;display:grid;place-items:center;
+    background:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.9);
+    margin-left:-6px;box-shadow:0 1px 4px rgba(30,40,80,.12);
+  }
+  #statusCapsule .avatars span:first-child{margin-left:0}
+  #statusCapsule .avatars svg{width:13px;height:13px}
+  #statusText{overflow:hidden;text-overflow:ellipsis}
+  /* 全屏唯一红点 */
+  #redDot{position:absolute;top:5px;right:10px;width:8px;height:8px;border-radius:50%;
+    background:#ff3b30;box-shadow:0 0 0 2px rgba(255,255,255,.7);display:none}
+  #statusCapsule.busy #redDot{display:block}
+
+  /* ---------- 主滚动区 ---------- */
+  main{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+  main::-webkit-scrollbar{display:none}
+  .view{display:none;padding:10px 14px 18px}
+  .view.on{display:block}
+
+  /* 聊天 */
+  .msg{display:flex;gap:8px;margin:14px 0;align-items:flex-end}
+  .msg .ava{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;
+    background:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.9);
+    box-shadow:0 1px 4px rgba(30,40,80,.10)}
+  .msg .ava svg{width:16px;height:16px}
+  .bubble{max-width:78%;padding:10px 13px;border-radius:19px;font-size:15px;line-height:1.5;
+    white-space:pre-wrap;word-break:break-word}
+  .msg.ai .bubble{background:#fff;border:1px solid var(--hair);border-bottom-left-radius:6px;
+    box-shadow:0 2px 10px rgba(30,40,80,.05)}
+  .msg.me{flex-direction:row-reverse}
+  .msg.me .bubble{background:var(--user-bubble);border-bottom-right-radius:6px}
+  .bubble .who{font-size:11px;color:var(--muted);margin-bottom:3px;font-weight:600}
+  .bubble .fold{max-height:6em;overflow:hidden;position:relative}
+  .bubble .fold.open{max-height:none}
+  .bubble .expand{color:var(--accent);font-size:13px;margin-top:4px}
+  .stream{font-size:12px;color:var(--muted);margin:8px 0 8px 36px;line-height:1.7}
+  .stream b{color:#5a5a5e;font-weight:600}
+
+  /* 项目首页 */
+  .home-title{font-size:26px;font-weight:700;margin:8px 2px 2px}
+  .home-sub{font-size:13px;color:var(--muted);margin:0 2px 14px}
+  .proj{width:100%;text-align:left;border-radius:20px;padding:14px 16px;margin:0 0 10px;display:block}
+  .proj .row1{display:flex;align-items:center;gap:8px}
+  .proj .name{font-size:16px;font-weight:650}
+  .proj .tag{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(10,108,255,.12);color:var(--accent);font-weight:600}
+  .proj .tag.wait{background:rgba(255,149,0,.16);color:var(--amber)}
+  .proj .desc{font-size:13px;color:#5a5a5e;margin-top:5px;line-height:1.45}
+  .proj .meta{font-size:12px;color:var(--muted);margin-top:7px}
+
+  /* ---------- 待拍板胶囊 ---------- */
+  #pendingWrap{padding:0 14px;display:none}
+  #pendingWrap.on{display:block}
+  #pendingCapsule{
+    width:100%;height:38px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:7px;
+    font-size:13px;font-weight:650;color:var(--amber);
+    background:rgba(255,214,150,.55);
+    -webkit-backdrop-filter:blur(16px) saturate(170%);backdrop-filter:blur(16px) saturate(170%);
+    border:1px solid rgba(255,255,255,.8);
+    box-shadow:0 6px 20px rgba(160,90,0,.16), inset 0 1px 0 rgba(255,255,255,.85);
+  }
+
+  /* ---------- 底栏输入玻璃胶囊 ---------- */
+  footer{position:relative;z-index:20;padding:8px 14px calc(10px + env(safe-area-inset-bottom))}
+  #composer{display:flex;align-items:flex-end;gap:8px;border-radius:27px;padding:6px}
+  #composer .icon-btn{width:40px;height:40px;box-shadow:none}
+  #input{flex:1;border:0;outline:0;resize:none;background:transparent;font:inherit;
+    font-size:16px;line-height:1.4;max-height:120px;padding:9px 2px;color:var(--ink)}
+  #sendBtn{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;
+    background:var(--accent);color:#fff;box-shadow:0 4px 14px rgba(10,108,255,.35)}
+  #sendBtn svg{width:18px;height:18px}
+  /* 键盘弹起：去 blur 切实心，防悬空/上跳 */
+  body.kb-open #composer,body.kb-open header .glass{
+    -webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(250,250,252,.97)}
+
+  /* ---------- 弹层：从按钮弹簧长出 ---------- */
+  .scrim{position:fixed;inset:0;background:rgba(40,45,70,.28);opacity:0;pointer-events:none;
+    transition:opacity .35s ease;z-index:30}
+  .scrim.on{opacity:1;pointer-events:auto}
+  .sheet{
+    position:fixed;left:10px;right:10px;bottom:10px;z-index:31;border-radius:28px;
+    max-width:540px;margin:0 auto;max-height:86dvh;overflow-y:auto;scrollbar-width:none;
+    padding:16px;opacity:0;pointer-events:none;
+    transform:scale(.55) translateY(30px);
+    transition:transform .5s var(--spring),opacity .3s ease;
+  }
+  .sheet::-webkit-scrollbar{display:none}
+  .sheet.on{opacity:1;pointer-events:auto;transform:scale(1) translateY(0)}
+  .sheet h2{font-size:18px;margin:2px 2px 12px;display:flex;align-items:center;justify-content:space-between}
+  .sheet .close{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:15px;color:#5a5a5e}
+  .card{border-radius:20px;padding:14px;margin:0 0 10px}
+  .card h3{font-size:13px;color:var(--muted);margin:0 0 10px;font-weight:600;
+    display:flex;justify-content:space-between;align-items:center}
+  .card h3 .refresh{color:var(--accent);font-size:13px}
+  .quota-row{padding:10px 0;border-top:1px solid var(--hair)}
+  .quota-row:first-of-type{border-top:0;padding-top:2px}
+  .quota-head{display:flex;align-items:center;gap:9px}
+  .quota-head .ava{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;
+    background:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.9)}
+  .quota-head .ava svg{width:16px;height:16px}
+  .quota-head .rname{font-weight:650;font-size:15px}
+  .quota-head .spacer{flex:1}
+  .quota-lines{font-size:13px;color:#5a5a5e;line-height:1.65;margin:6px 0 0 37px}
+  .quota-lines b{color:var(--ink)}
+  .quota-lines .note{color:var(--muted);font-size:12px}
+  /* 分段控件：玻璃填充胶囊，按住滑块变清透 */
+  .seg{display:flex;border-radius:999px;padding:3px;gap:2px;background:rgba(120,130,160,.16)}
+  .seg button{padding:5px 12px;border-radius:999px;font-size:13px;color:#5a5a5e;white-space:nowrap;
+    transition:background .3s ease,transform .45s var(--spring)}
+  .seg button.sel{background:rgba(255,255,255,.92);color:var(--ink);font-weight:650;
+    box-shadow:0 2px 8px rgba(30,40,80,.14), inset 0 1px 0 #fff}
+  .seg button.sel:active{background:rgba(255,255,255,.45);
+    -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  .menu-list{border-radius:20px;overflow:hidden;padding:0}
+  .menu-item{width:100%;display:flex;justify-content:space-between;align-items:center;
+    padding:15px 16px;font-size:15px;text-align:left}
+  .menu-item + .menu-item{border-top:1px solid var(--hair)}
+  .menu-item .chev{color:var(--muted)}
+  /* 搜索玻璃胶囊：聚焦柔和高光，无蓝色矩形框 */
+  .search{display:flex;align-items:center;gap:8px;border-radius:999px;padding:0 16px;height:46px;margin:0 0 12px;
+    transition:box-shadow .3s ease}
+  .search:focus-within{box-shadow:0 0 0 3px rgba(255,255,255,.65),0 8px 24px rgba(30,40,80,.14),
+    inset 0 1px 0 rgba(255,255,255,.9)}
+  .search svg{width:17px;height:17px;color:var(--muted);flex:none}
+  .search input{flex:1;border:0;outline:0;background:transparent;font:inherit;font-size:16px;color:var(--ink)}
+  .field{margin:0 0 12px}
+  .field label{display:block;font-size:13px;color:var(--muted);margin:0 2px 6px;font-weight:600}
+  .field select,.field textarea{width:100%;border-radius:16px;padding:12px 14px;font:inherit;font-size:16px;
+    color:var(--ink);outline:0;appearance:none}
+  .field select:focus,.field textarea:focus{box-shadow:0 0 0 3px rgba(255,255,255,.65)}
+  .primary{width:100%;height:50px;border-radius:999px;background:var(--accent);color:#fff;
+    font-size:16px;font-weight:650;box-shadow:0 8px 22px rgba(10,108,255,.32)}
+  .btn-row{display:flex;gap:10px}
+  .btn-row .primary{flex:1}
+  .ghost{flex:1;height:50px;border-radius:999px;font-size:16px;font-weight:600;color:#5a5a5e}
+  .detail-lines{font-size:14px;line-height:1.75;color:#3a3a3c}
+  .detail-lines b{color:var(--ink)}
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{transition-duration:.01ms !important;animation:none !important}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button class="icon-btn glass" id="viewBtn" aria-label="切换项目首页/聊天">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
+    </button>
+    <button id="statusCapsule" class="glass" aria-label="三方状态">
+      <span class="avatars" id="statusAvatars"></span>
+      <span id="statusText">三方空闲</span>
+      <span id="redDot"></span>
+    </button>
+    <button class="icon-btn glass" id="menuBtn" aria-label="菜单">
+      <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>
+    </button>
+  </header>
+
+  <main id="main">
+    <section class="view on" id="chatView"></section>
+    <section class="view" id="projectsView">
+      <div class="home-title">项目</div>
+      <p class="home-sub">点卡片看详情 · 无活时这里是首页</p>
+      <div id="projectList"></div>
+    </section>
+  </main>
+
+  <div id="pendingWrap">
+    <button id="pendingCapsule">⏳ <span id="pendingText"></span></button>
+  </div>
+
+  <footer>
+    <div id="composer" class="glass">
+      <button class="icon-btn" id="plusBtn" aria-label="开新话题">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+      </button>
+      <textarea id="input" rows="1" placeholder="说一句话派活…"></textarea>
+      <button id="sendBtn" aria-label="发送">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5M5 12l7-7 7 7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </footer>
+</div>
+
+<div class="scrim" id="scrim"></div>
+
+<!-- 菜单抽屉 -->
+<section class="sheet frosted" id="menuSheet" aria-label="菜单">
+  <h2>菜单 <button class="close fill" data-close>✕</button></h2>
+  <div class="search fill">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5" stroke-linecap="round"/></svg>
+    <input id="searchInput" placeholder="搜索历史记录">
+  </div>
+  <div class="card fill" id="quotaCard"></div>
+  <div class="card fill menu-list" id="menuList"></div>
+</section>
+
+<!-- 开新话题 -->
+<section class="sheet frosted" id="plusSheet" aria-label="开新话题">
+  <h2>开新话题 <button class="close fill" data-close>✕</button></h2>
+  <div class="field"><label>项目</label><select id="topicProject" class="fill"></select></div>
+  <div class="field"><label>一句话说清要做什么</label>
+    <textarea id="topicText" class="fill" rows="3" placeholder="例如：把首页加载慢的问题查一下"></textarea></div>
+  <button class="primary" id="topicSubmit">派活</button>
+</section>
+
+<!-- 待拍板抽屉 -->
+<section class="sheet frosted" id="decisionSheet" aria-label="待拍板">
+  <h2>等你拍板 <button class="close fill" data-close>✕</button></h2>
+  <div class="card fill"><div class="detail-lines" id="decisionBody"></div></div>
+  <div class="btn-row">
+    <button class="ghost fill" id="decisionReject">先不合</button>
+    <button class="primary" id="decisionApprove">拍板通过</button>
+  </div>
+</section>
+
+<!-- 项目详情抽屉 -->
+<section class="sheet frosted" id="projectSheet" aria-label="项目详情">
+  <h2><span id="projectTitle"></span> <button class="close fill" data-close>✕</button></h2>
+  <div class="card fill"><div class="detail-lines" id="projectBody"></div></div>
+</section>
+
+<!-- 状态详情 -->
+<section class="sheet frosted" id="statusSheet" aria-label="三方状态">
+  <h2>三方状态 <button class="close fill" data-close>✕</button></h2>
+  <div class="card fill"><div class="detail-lines" id="statusBody"></div></div>
+</section>
+
+<script>
+"use strict";
+/* ============================================================
+   配置：角色名可改。调度 / 审核 / 执行 三个角色各绑一个 AI，
+   名字、图标颜色在这里换，不用动下面的逻辑。
+   ============================================================ */
+const CONFIG = {
+  roles: {
+    dispatcher: { name: "调度", en: "Dispatcher", color: "#0a6cff" },
+    reviewer:   { name: "审核", en: "Reviewer",   color: "#a259ff" },
+    executor:   { name: "执行", en: "Executor",   color: "#ff7a59" },
+    user:       { name: "我",   en: "You",        color: "#34c759" }
+  }
+};
+const ROLE_ICON = {
+  dispatcher: '<svg viewBox="0 0 24 24" fill="none" stroke="COLOR" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" stroke-linecap="round"/></svg>',
+  reviewer:   '<svg viewBox="0 0 24 24" fill="none" stroke="COLOR" stroke-width="2"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z" stroke-linejoin="round"/><path d="M9 12l2.2 2.2L15.5 10" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  executor:   '<svg viewBox="0 0 24 24" fill="none" stroke="COLOR" stroke-width="2"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  user:       '<svg viewBox="0 0 24 24" fill="none" stroke="COLOR" stroke-width="2"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5" stroke-linecap="round"/></svg>'
+};
+const icon = r => ROLE_ICON[r].replaceAll("COLOR", CONFIG.roles[r].color);
+
+/* ============================================================
+   数据层适配器：默认 localStorage + 示例数据（全部虚构）。
+   接自己的后端时，只替换 Adapter 的 load/save 两个方法，
+   例如改成 fetch 你的 API；界面代码不用动。详见 README.md。
+   ============================================================ */
+const SEED = {
+  status: { busy: true, text: "执行中 · 示例项目甲" },
+  pending: { project: "示例项目甲", text: "PR #12 已提，等你拍板合并",
+             detail: "<b>示例项目甲 · PR #12</b><br>审核无 P0/P1，CI 全绿。<br>改动：首页性能优化，3 个文件。<br>下一步：你拍板后合并并部署。" },
+  projects: [
+    { id:"demo-a", name:"示例项目甲", tag:"执行中", wait:false,
+      desc:"一个虚构的示例项目，用来演示项目卡长什么样。",
+      meta:"最近派活 #12 · 审核已过 · 等拍板",
+      detail:"<b>状态</b>：执行中<br><b>最近一单</b>：#12 首页性能优化<br><b>下一步</b>：等你拍板合并" },
+    { id:"demo-b", name:"示例项目乙", tag:"空闲", wait:false,
+      desc:"第二个虚构项目。换成你自己的项目列表即可。",
+      meta:"最近派活 #8 · 已完成",
+      detail:"<b>状态</b>：空闲<br><b>最近一单</b>：#8 文档补齐，已合并" },
+    { id:"demo-c", name:"示例项目丙", tag:"等拍板", wait:true,
+      desc:"第三个虚构项目，演示「等拍板」标签。",
+      meta:"最近派活 #5 · 等你确认方案",
+      detail:"<b>状态</b>：等拍板<br><b>卡点</b>：方案 A / B 二选一" }
+  ],
+  quota: [
+    { role:"dispatcher", tier:["轻量","标准"], sel:1, lines:["周 <b>剩 80%</b> · 周四重置"], note:"默认偏好记录" },
+    { role:"reviewer", tier:["日常","大活"], sel:0, lines:["5 小时 <b>剩 100%</b>","周 <b>剩 100%</b>"], note:"派活时生效" },
+    { role:"executor", tier:null, sel:0, lines:["5 小时 <b>剩 95%</b>","周 <b>剩 98%</b>"], note:"派活时生效 · 已锁定" }
+  ],
+  messages: [
+    { who:"user", text:"示例项目甲首页打开有点慢，查一下" },
+    { who:"dispatcher", text:"收到。已拆单：执行先定位慢在哪，审核看方案，我盯验收。查清了带截图回来给你拍板。" },
+    { who:"stream", text:"<b>10:02</b> 派活卡已发 · <b>10:05</b> 执行接单 · <b>10:21</b> 审核通过，无 P0/P1" },
+    { who:"executor", text:"定位到了：首屏一次拉了全部历史记录。已改成分页加载，PR #12 提好了，本地测试全绿。这条是故意写长的示例消息，用来演示超过四行自动折叠、点「展开全文」看完的效果，真实使用时派活汇报、审核意见、执行回执都会出现在这里，长内容不会把主屏撑爆。" },
+    { who:"reviewer", text:"审过了：改动范围干净，没有顺手改无关文件。可以拍板。" }
+  ]
+};
+const Adapter = {
+  KEY: "ai-trio-space-template-v1",
+  load() {
+    try {
+      const raw = localStorage.getItem(this.KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* file:// 等环境 localStorage 不可用时走内存 */ }
+    return structuredClone(SEED);
+  },
+  save(state) {
+    try { localStorage.setItem(this.KEY, JSON.stringify(state)); } catch (e) {}
+  }
+};
+let state = Adapter.load();
+const save = () => Adapter.save(state);
+const $ = s => document.querySelector(s);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- 渲染 ---------- */
+function renderStatus() {
+  $("#statusAvatars").innerHTML = ["dispatcher","reviewer","executor"]
+    .map(r => `<span title="${CONFIG.roles[r].name}">${icon(r)}</span>`).join("");
+  $("#statusText").textContent = state.status.text;
+  $("#statusCapsule").classList.toggle("busy", !!state.status.busy);
+  $("#statusBody").innerHTML =
+    ["dispatcher","reviewer","executor"].map(r =>
+      `<b>${CONFIG.roles[r].name}</b>（${CONFIG.roles[r].en}）`).join("<br>") +
+    `<br><br>当前：<b>${esc(state.status.text)}</b>`;
+}
+function renderChat() {
+  $("#chatView").innerHTML = state.messages.map(m => {
+    if (m.who === "stream") return `<div class="stream">${m.text}</div>`;
+    const me = m.who === "user";
+    const long = m.text.length > 90;
+    const body = long
+      ? `<div class="fold">${esc(m.text)}</div><button class="expand">展开全文</button>`
+      : esc(m.text);
+    return `<div class="msg ${me ? "me" : "ai"}">
+      ${me ? "" : `<span class="ava">${icon(m.who)}</span>`}
+      <div class="bubble">${me ? "" : `<div class="who">${CONFIG.roles[m.who].name}</div>`}${body}</div>
+    </div>`;
+  }).join("");
+  document.querySelectorAll(".expand").forEach(b => b.onclick = () => {
+    const f = b.previousElementSibling, open = f.classList.toggle("open");
+    b.textContent = open ? "收起" : "展开全文";
+  });
+  const main = $("#main"); main.scrollTop = main.scrollHeight;
+}
+function renderProjects() {
+  $("#projectList").innerHTML = state.projects.map(p => `
+    <button class="proj glass" data-proj="${p.id}">
+      <span class="row1"><span class="name">${esc(p.name)}</span>
+      <span class="tag ${p.wait ? "wait" : ""}">${esc(p.tag)}</span></span>
+      <div class="desc">${esc(p.desc)}</div><div class="meta">${esc(p.meta)}</div>
+    </button>`).join("");
+  document.querySelectorAll("[data-proj]").forEach(el =>
+    el.onclick = () => openProject(el.dataset.proj, el));
+  $("#topicProject").innerHTML = state.projects
+    .map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+}
+function renderPending() {
+  const on = !!state.pending;
+  $("#pendingWrap").classList.toggle("on", on);
+  if (on) {
+    $("#pendingText").textContent = state.pending.text;
+    $("#decisionBody").innerHTML = state.pending.detail;
+  }
+}
+function renderMenu() {
+  $("#quotaCard").innerHTML =
+    `<h3>三方额度与档位 <button class="refresh" id="quotaRefresh">↻ 刷新</button></h3>` +
+    state.quota.map((q, i) => `
+    <div class="quota-row">
+      <div class="quota-head"><span class="ava">${icon(q.role)}</span>
+        <span class="rname">${CONFIG.roles[q.role].name}</span><span class="spacer"></span>
+        ${q.tier ? `<span class="seg" data-seg="${i}">${q.tier.map((t, j) =>
+          `<button class="${j === q.sel ? "sel" : ""}" data-j="${j}">${t}</button>`).join("")}</span>`
+        : `<span style="color:var(--muted);font-size:13px">已锁定</span>`}
+      </div>
+      <div class="quota-lines">${q.lines.join("<br>")}<br><span class="note">${q.note}</span></div>
+    </div>`).join("");
+  document.querySelectorAll("[data-seg]").forEach(seg =>
+    seg.querySelectorAll("button").forEach(b => b.onclick = () => {
+      state.quota[+seg.dataset.seg].sel = +b.dataset.j; save(); renderMenu();
+    }));
+  $("#quotaRefresh").onclick = e => { e.target.textContent = "↻ 已刷新"; };
+  $("#menuList").innerHTML =
+    ["开新话题","存档回复","话题与项目显示设置","协作规矩速查"]
+    .map(t => `<button class="menu-item" data-menu="${t}">${t}<span class="chev">›</span></button>`).join("");
+  document.querySelectorAll("[data-menu]").forEach(b => b.onclick = () => {
+    if (b.dataset.menu === "开新话题") openSheet("#plusSheet", b);
+    else closeSheets();
+  });
+}
+function renderAll() { renderStatus(); renderChat(); renderProjects(); renderPending(); renderMenu(); }
+
+/* ---------- 弹层：从触发按钮弹簧长出 ---------- */
+let openEl = null;
+function openSheet(sel, fromBtn) {
+  closeSheets(true);
+  const el = $(sel);
+  if (fromBtn) {
+    const r = fromBtn.getBoundingClientRect(), w = Math.min(innerWidth - 20, 540);
+    const x = ((r.left + r.width / 2) - (innerWidth - w) / 2) / w * 100;
+    el.style.transformOrigin = `${Math.max(0, Math.min(100, x))}% 100%`;
+  }
+  $("#scrim").classList.add("on");
+  requestAnimationFrame(() => el.classList.add("on"));
+  openEl = el;
+}
+function closeSheets(keepScrim) {
+  document.querySelectorAll(".sheet.on").forEach(el => el.classList.remove("on"));
+  if (!keepScrim) $("#scrim").classList.remove("on");
+  openEl = null;
+}
+$("#scrim").onclick = () => closeSheets();
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => closeSheets());
+addEventListener("keydown", e => { if (e.key === "Escape") closeSheets(); });
+
+function openProject(id, fromBtn) {
+  const p = state.projects.find(x => x.id === id);
+  $("#projectTitle").textContent = p.name;
+  $("#projectBody").innerHTML = p.detail;
+  openSheet("#projectSheet", fromBtn);
+}
+
+/* ---------- 交互 ---------- */
+let showingProjects = false;
+$("#viewBtn").onclick = () => {
+  showingProjects = !showingProjects;
+  $("#chatView").classList.toggle("on", !showingProjects);
+  $("#projectsView").classList.toggle("on", showingProjects);
+};
+$("#menuBtn").onclick = e => openSheet("#menuSheet", e.currentTarget);
+$("#plusBtn").onclick = e => openSheet("#plusSheet", e.currentTarget);
+$("#statusCapsule").onclick = e => openSheet("#statusSheet", e.currentTarget);
+$("#pendingCapsule").onclick = e => openSheet("#decisionSheet", e.currentTarget);
+
+function decide(approved) {
+  if (!state.pending) return;
+  state.messages.push({ who:"user", text: approved ? "拍板通过，合并吧" : "先不合" });
+  state.messages.push({ who:"dispatcher", text: approved
+    ? "好，已按拍板合并，下一步部署后回报。" : "好，先搁置，等你再说。" });
+  state.pending = null;
+  state.status = { busy:false, text:"三方空闲" };
+  save(); renderAll(); closeSheets();
+}
+$("#decisionApprove").onclick = () => decide(true);
+$("#decisionReject").onclick = () => decide(false);
+
+$("#topicSubmit").onclick = () => {
+  const text = $("#topicText").value.trim();
+  if (!text) { $("#topicText").focus(); return; }
+  const p = state.projects.find(x => x.id === $("#topicProject").value);
+  state.messages.push({ who:"user", text:`#${p.name} ${text}` });
+  state.messages.push({ who:"dispatcher", text:"收到，已开单派活，关键节点在这里回报。" });
+  state.status = { busy:true, text:`执行中 · ${p.name}` };
+  $("#topicText").value = "";
+  save(); renderAll(); closeSheets();
+  if (showingProjects) $("#viewBtn").click();
+};
+
+const input = $("#input");
+function autosize() {
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 120) + "px";
+}
+input.addEventListener("input", autosize);
+/* Enter 换行，⌘/Ctrl+Enter 发送 */
+input.addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
+});
+function send() {
+  const text = input.value.trim();
+  if (!text) return;
+  state.messages.push({ who:"user", text });
+  input.value = ""; autosize();
+  save(); renderChat();
+  /* 占位回复：接真实调度 AI 时，把这里换成你的 API 调用 */
+  setTimeout(() => {
+    state.messages.push({ who:"dispatcher", text:"收到，正在处理，关键节点回报。" });
+    save(); renderChat();
+  }, 600);
+}
+$("#sendBtn").onclick = send;
+
+/* 键盘弹起检测：底栏去 blur 切实心（visualViewport 方案） */
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const onResize = () =>
+    document.body.classList.toggle("kb-open", innerHeight - vv.height > 120);
+  vv.addEventListener("resize", onResize);
+}
+
+renderAll();
+/* 演示深链：?s=projects / ?s=menu / ?s=plus / ?s=decision 直接打开对应屏 */
+const demo = new URLSearchParams(location.search).get("s");
+if (demo === "projects") $("#viewBtn").click();
+if (demo === "menu") openSheet("#menuSheet", $("#menuBtn"));
+if (demo === "plus") openSheet("#plusSheet", $("#plusBtn"));
+if (demo === "decision") openSheet("#decisionSheet", $("#pendingCapsule"));
+</script>
+</body>
+</html>
