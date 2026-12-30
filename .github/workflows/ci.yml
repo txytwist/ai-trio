@@ -1,0 +1,263 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Security and config syntax checks
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import shutil
+          import subprocess
+          import sys
+          from pathlib import PurePosixPath
+
+
+          def git(*args: str) -> str:
+              res = subprocess.run(
+                  ["git", *args],
+                  check=True,
+                  stdout=subprocess.PIPE,
+                  stderr=subprocess.PIPE,
+                  text=True,
+                  errors="replace",
+              )
+              return res.stdout
+
+
+          def has_commit(ref: str) -> bool:
+              res = subprocess.run(
+                  ["git", "rev-parse", "--verify", ref],
+                  stdout=subprocess.DEVNULL,
+                  stderr=subprocess.DEVNULL,
+              )
+              return res.returncode == 0
+
+
+          base_sha = os.environ.get("BASE_SHA", "").strip()
+          event_name = os.environ.get("EVENT_NAME", "").strip()
+
+          diff_range = None
+          if base_sha and has_commit(base_sha):
+              diff_range = f"{base_sha}...HEAD"
+          elif event_name == "push" and has_commit("HEAD~1"):
+              diff_range = "HEAD~1..HEAD"
+
+          if diff_range:
+              raw_files = git("diff", "--name-only", "--diff-filter=ACMRTUXB", "-z", diff_range)
+              changed_files = [f for f in raw_files.split("\0") if f]
+          else:
+              raw_files = git("ls-files", "-z")
+              changed_files = [f for f in raw_files.split("\0") if f]
+
+          errors = []
+
+          # 1. Blocked sensitive filenames
+          allowed_env = {".env.example", ".env.sample"}
+          blocked_files = []
+          for path in changed_files:
+              name = PurePosixPath(path).name
+              lower = name.lower()
+              if lower == ".env" or (lower.startswith(".env.") and lower not in allowed_env):
+                  blocked_files.append(path)
+              elif lower.endswith(".key") or lower.endswith(".pem") or lower.startswith("id_rsa"):
+                  blocked_files.append(path)
+
+          if blocked_files:
+              for path in sorted(set(blocked_files)):
+                  errors.append(f"Blocked sensitive file: {path}")
+
+          # 2. Scan added lines for secrets (exclude .github/workflows/)
+          secret_patterns = [
+              re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"),
+              re.compile(r"\bghp_[A-Za-z0-9]{20,}"),
+              re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}"),
+              re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+              re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}"),
+          ]
+
+          scan_files = [f for f in changed_files if not f.startswith(".github/workflows/")]
+          secret_hits = set()
+
+          if diff_range and scan_files:
+              diff_out = git("diff", "-U0", "--diff-filter=ACMRTUXB", diff_range, "--", *scan_files)
+              current_file = None
+              for line in diff_out.splitlines():
+                  if line.startswith("+++ b/"):
+                      current_file = line[6:]
+                  elif line.startswith("+") and not line.startswith("+++"):
+                      if current_file and any(p.search(line[1:]) for p in secret_patterns):
+                          secret_hits.add(current_file)
+          else:
+              for path in scan_files:
+                  if not os.path.isfile(path):
+                      continue
+                  with open(path, "r", encoding="utf-8", errors="ignore") as f:
+                      for line in f:
+                          if any(p.search(line) for p in secret_patterns):
+                              secret_hits.add(path)
+                              break
+
+          for path in sorted(secret_hits):
+              errors.append(f"Potential secret detected in: {path}")
+
+          # 3. Validate changed JSON files
+          for path in changed_files:
+              if path.lower().endswith(".json") and os.path.isfile(path):
+                  try:
+                      with open(path, "r", encoding="utf-8") as f:
+                          json.load(f)
+                  except Exception as exc:
+                      errors.append(f"Invalid JSON in {path}: {exc}")
+
+          # 4. Validate changed YAML files (ruby preferred, PyYAML fallback)
+          ruby = shutil.which("ruby")
+          yaml_files = [
+              p for p in changed_files
+              if p.lower().endswith((".yml", ".yaml")) and os.path.isfile(p)
+          ]
+          for path in yaml_files:
+              if ruby:
+                  res = subprocess.run(
+                      [ruby, "-ryaml", "-e", "YAML.load_stream(File.read(ARGV[0]))", path],
+                      stdout=subprocess.PIPE,
+                      stderr=subprocess.PIPE,
+                      text=True,
+                  )
+                  if res.returncode != 0:
+                      errors.append(f"Invalid YAML in {path}: {res.stderr.strip()}")
+              else:
+                  try:
+                      import yaml
+                      with open(path, "r", encoding="utf-8") as f:
+                          list(yaml.safe_load_all(f))
+                  except Exception as exc:
+                      errors.append(f"Invalid YAML in {path}: {exc}")
+
+          if errors:
+              for msg in errors:
+                  print(msg, file=sys.stderr)
+              sys.exit(1)
+
+          mode = diff_range if diff_range else "git ls-files"
+          yaml_engine = "ruby" if ruby else "PyYAML"
+          print(f"Security check passed ({len(changed_files)} files, mode={mode}, yaml={yaml_engine})")
+          PY
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Parse template/index.html
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import sys
+
+          path = Path("template/index.html")
+          if not path.is_file():
+              print(f"Missing {path}", file=sys.stderr)
+              sys.exit(1)
+
+          content = path.read_text(encoding="utf-8")
+          if not content.strip():
+              print(f"Empty {path}", file=sys.stderr)
+              sys.exit(1)
+
+          parser = HTMLParser()
+          parser.feed(content)
+          parser.close()
+          print(f"HTML parse passed: {path} ({len(content)} bytes)")
+          PY
+
+      - name: Check Markdown relative links
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from urllib.parse import unquote
+          import re
+          import subprocess
+          import sys
+
+          md_files = [
+              Path(p)
+              for p in subprocess.check_output(["git", "ls-files", "-z"], text=True).split("\0")
+              if p.endswith(".md")
+          ]
+
+          link_re = re.compile(r"!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+[\"'][^\"']*[\"'])?\s*\)")
+          skip_prefixes = ("http://", "https://", "mailto:", "tel:", "data:", "#")
+
+          def strip_code(text: str) -> str:
+              lines = []
+              in_fence = False
+              fence_marker = ""
+              for line in text.splitlines():
+                  stripped = line.lstrip()
+                  if stripped.startswith(("```", "~~~")):
+                      marker = stripped[:3]
+                      if not in_fence:
+                          in_fence = True
+                          fence_marker = marker
+                      elif marker == fence_marker:
+                          in_fence = False
+                          fence_marker = ""
+                      continue
+                  if not in_fence:
+                      lines.append(re.sub(r"`[^`]*`", "", line))
+              return "\n".join(lines)
+
+          broken = []
+          checked = 0
+          for md in md_files:
+              if not md.is_file():
+                  continue
+              text = strip_code(md.read_text(encoding="utf-8"))
+              for match in link_re.finditer(text):
+                  raw_target = match.group(1).strip()
+                  if not raw_target or raw_target.startswith(skip_prefixes):
+                      continue
+                  target_path = unquote(raw_target.split("#", 1)[0].split("?", 1)[0])
+                  if not target_path:
+                      continue
+                  checked += 1
+                  resolved = (md.parent / target_path).resolve()
+                  if not resolved.exists():
+                      broken.append(f"{md}: {raw_target}")
+
+          if broken:
+              for item in broken:
+                  print(f"Broken relative link: {item}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Markdown link check passed ({len(md_files)} files, {checked} relative links)")
+          PY
